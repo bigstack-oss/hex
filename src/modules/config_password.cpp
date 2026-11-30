@@ -565,7 +565,8 @@ static int PasswordMain(int argc, char* argv[])
     }
 
     HexSystemF(0, "rm -f /boot/grub2/user.cfg");
-    result = HexSystemF(0, "(/usr/bin/sleep 1 && /usr/bin/echo %s && /usr/bin/sleep 1 && /usr/bin/echo %s) | /usr/bin/script -qf -c 'grub2-set-password -o /boot/grub2' >/dev/null 2>&1", newpassword, newpassword);
+    const std::string quotedPassword = HexBuildShellArg(newpassword);
+    result = HexSystemF(0, "(/usr/bin/sleep 1 && /usr/bin/echo %s && /usr/bin/sleep 1 && /usr/bin/echo %s) | /usr/bin/script -qf -c 'grub2-set-password -o /boot/grub2' >/dev/null 2>&1", quotedPassword.c_str(), quotedPassword.c_str());
     HexSystemF(0, "rm -f /boot/grub2/typescript");
     if (result == EXIT_SUCCESS) {
         HexLogInfo("Successfully updated GRUB %s password", "root");
