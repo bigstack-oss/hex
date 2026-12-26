@@ -138,10 +138,7 @@ fi
 cat >$TEMPDIR/grub.cfg <<EOF
 set default=0
 set timeout=0
-menuentry  'Hex Appliance Installer (UEFI)' --class gnu-linux --class gnu --class os {
-   linuxefi /$NAME/$KERNEL_NAME rw root=/dev/ram0 ramdisk_size=$RAMDISK_SIZE net.ifnames=0 init=$INITSCRIPT console=tty0 console=ttyS0 $QUIET_KERNEL_ARG erst_disable
-   initrdefi /$NAME/$INIT_RD_NAME
-}
+menuentry  'Hex Appliance Installer (UEFI)' --class gnu-linux --class gnu --class os { linuxefi /$NAME/$KERNEL_NAME rw root=/dev/ram0 ramdisk_size=$RAMDISK_SIZE net.ifnames=0 init=$INITSCRIPT console=tty0 console=ttyS0 $QUIET_KERNEL_ARG erst_disable pxe_net_busid= ; initrdefi /$NAME/$INIT_RD_NAME }
 EOF
 
 (cd $TEMPDIR && tar cvf - grub.cfg ${NAME}_default ${NAME}_netboot.msg ${NAME} | pigz -9 > $IMG)
