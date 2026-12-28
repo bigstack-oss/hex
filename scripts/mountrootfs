@@ -192,15 +192,27 @@ if [ $SKIPNEWCGZ -eq 0 ] ; then
 
         registry_dir="opt/docker/registry@2.tar"
         if [ -e ${ROOTDIR}/${registry_dir} ] ; then
+            # The registry is split by size, not into two halves by count: a .cgz takes blob
+            # folders until the next one would bring it past 3 GiB, then a new one starts, so no
+            # split .pkg reaches the 4 GiB file limit of the iso image. A folder is never divided.
             blobs_dir="opt/docker/registry/docker/registry/v2/blobs/sha256"
             repo_dir="opt/docker/registry/docker/registry/v2/repositories"
-            half=$(expr $(ls -1d ${ROOTDIR}/${blobs_dir}/* | wc -l) / 2 + 1)
-            SPLITIMG=${ROOTDIR}_$((SPLITCNT++)).cgz
-            (cd $ROOTDIR && find $repo_dir $(ls -d ${blobs_dir}/* | head -$half) | cpio -o -H newc --quiet ) | pigz -9 > $SPLITIMG &
-            PIDS+=" $!"
-            SPLITIMG=${ROOTDIR}_$((SPLITCNT++)).cgz
-            (cd $ROOTDIR && find $registry_dir $(ls -d ${blobs_dir}/* | tail -$half) | cpio -o -H newc --quiet ) | pigz -9 > $SPLITIMG &
-            PIDS+=" $!"
+            REG_MAX_KB=$(( 3 * 1024 * 1024 ))
+            REG_SETS=("$repo_dir $registry_dir")
+            REG_KB=$(cd $ROOTDIR && du -sck $repo_dir $registry_dir | tail -1 | cut -f1)
+            while read KB BLOBS ; do
+                if [ $REG_KB -gt 0 ] && [ $(( REG_KB + KB )) -gt $REG_MAX_KB ] ; then
+                    REG_SETS+=("")
+                    REG_KB=0
+                fi
+                REG_SETS[-1]+=" $BLOBS"
+                REG_KB=$(( REG_KB + KB ))
+            done < <(cd $ROOTDIR && du -sk ${blobs_dir}/*)
+            for REG_SET in "${REG_SETS[@]}" ; do
+                SPLITIMG=${ROOTDIR}_$((SPLITCNT++)).cgz
+                (cd $ROOTDIR && find $REG_SET | cpio -o -H newc --quiet ) | pigz -9 > $SPLITIMG &
+                PIDS+=" $!"
+            done
         fi
         FINDARGS+=" -path ./opt/docker -prune -o"
 
