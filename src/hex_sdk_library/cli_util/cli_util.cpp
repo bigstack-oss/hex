@@ -340,9 +340,13 @@ void CliVPrintfEx(size_t indent, size_t screenWidth, const char *format, va_list
     char* heapBuffer = NULL;
     char* buffer = stackBuffer;
     int stackBufferSize = sizeof(stackBuffer);
+    // vsnprintf consumes ap, so the second pass for a long text needs its own copy
+    va_list ap2;
+    va_copy(ap2, ap);
     int rc = vsnprintf(stackBuffer, sizeof(stackBuffer), format, ap);
     if (rc < 0) {
         // Most people never check printf's return code anyway ...
+        va_end(ap2);
         return;
     }
     else if (rc >= stackBufferSize) {
@@ -350,12 +354,15 @@ void CliVPrintfEx(size_t indent, size_t screenWidth, const char *format, va_list
         heapBuffer = (char *)malloc(reqBufferSize);
         if (heapBuffer) {
             buffer = heapBuffer;
-            rc = vsnprintf(heapBuffer, reqBufferSize, format, ap);
+            rc = vsnprintf(heapBuffer, reqBufferSize, format, ap2);
         }
         if (!heapBuffer || rc < 0 || rc >= reqBufferSize) {
+            va_end(ap2);
+            free(heapBuffer);
             return;
         }
     }
+    va_end(ap2);
 
     bool firstline = true;
     size_t width = screenWidth - indent - 1;
