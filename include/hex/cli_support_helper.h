@@ -4,6 +4,7 @@
 #define CLI_SUPPORT_HELPER_H
 
 #include <hex/cli_util.h>
+#include <hex/parse.h>
 #include <hex/process.h>
 
 #define SUPPORT_DIR "/var/support/"
@@ -60,6 +61,35 @@ public:
 
         *value = l[index];
         return true;
+    }
+
+    // Select an entry of the 'cmd' output by argv[argidx]: its full name, or the index that
+    // the list command prints, as "support" and "snapshot" take it. Anything else is
+    // refused. Without the argument the user picks from the menu.
+    static bool select(const std::string &cmd, int argc, const char** argv, int argidx, std::string *value)
+    {
+        if (argc <= argidx)
+            return select(cmd, -1, value);
+
+        CliList l;
+        if (!list(cmd, &l) || l.size() == 0)
+            return false;
+
+        for (size_t i = 0; i < l.size(); ++i) {
+            if (l[i] == argv[argidx]) {
+                *value = l[i];
+                return true;
+            }
+        }
+
+        int64_t index;
+        if (HexParseInt(argv[argidx], 1, l.size(), &index)) {
+            *value = l[index - 1];
+            return true;
+        }
+
+        CliPrintf(MSG_SELECT_FAIL);
+        return false;
     }
 
     static bool upload(const std::string &ext)
